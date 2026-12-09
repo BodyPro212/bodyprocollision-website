@@ -496,7 +496,7 @@
                 <label for="fDamage">What happened? <span class="opt">(optional)</span></label>
                 <textarea id="fDamage" name="damage" placeholder="e.g. Rear-ended at a light. Bumper and trunk damage."></textarea>
               </div>
-              <input type="text" name="_honey" id="fBot" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none" />
+              <input type="text" name="_gotcha" id="fBot" tabindex="-1" autocomplete="off" aria-hidden="true" style="display:none" />
               <button type="submit" class="btn btn-primary btn-block btn-lg" id="btnBook">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>
                 Request appointment
@@ -638,12 +638,11 @@
 
   /* ============================================================
      ONLINE BOOKING SETUP
-     Appointment requests are emailed through FormSubmit (formsubmit.co).
-     Put the shop's email between the quotes below. The first request
-     sends an "Activate Form" email to that address; click it once and
-     every request after that lands in the inbox.
+     Appointment requests are sent through Formspree (formspree.io),
+     form "Website Appointment Requests", which emails them to
+     bodyprocollision@yahoo.com.
      ============================================================ */
-  var SHOP_EMAIL = "bodyprocollision@yahoo.com";
+  var FORM_URL = "https://formspree.io/f/xjyrgwzd";
   var SHOP_PHONE = "(718) 740-1686";
   /* ============================================================ */
 
@@ -696,7 +695,7 @@
   form.addEventListener("submit", function (e) {
     e.preventDefault();
     if (!validate()) return;
-    if (!SHOP_EMAIL || SHOP_EMAIL.indexOf("@") === -1) {
+    if (!FORM_URL) {
       say("Online booking isn't turned on yet. Please call " + SHOP_PHONE + " to book.");
       return;
     }
@@ -707,15 +706,13 @@
 
     var data = {
       _subject: "Estimate appointment request: " + v("fName") + ", " + dayText,
-      _template: "table",
-      _captcha: "false",
       "Name": v("fName"),
       "Phone": v("fPhone"),
       "Vehicle": car || "Not given",
       "Preferred day": dayText,
       "Preferred time": v("fTime"),
       "What happened": v("fDamage") || "Not given",
-      _honey: $("fBot").value
+      _gotcha: $("fBot").value
     };
     if (v("fEmail")) data.email = v("fEmail");
 
@@ -723,14 +720,14 @@
     btn.textContent = "Sending...";
     say("");
 
-    fetch("https://formsubmit.co/ajax/" + SHOP_EMAIL.trim(), {
+    fetch(FORM_URL, {
       method: "POST",
       headers: { "Content-Type": "application/json", "Accept": "application/json" },
       body: JSON.stringify(data)
     })
-      .then(function (r) { return r.json(); })
-      .then(function (res) {
-        if (!res || String(res.success) !== "true") throw new Error((res && res.message) || "failed");
+      .then(function (r) { return r.json().then(function (res) { return { ok: r.ok, res: res }; }); })
+      .then(function (out) {
+        if (!out.ok || (out.res && out.res.errors)) throw new Error("failed");
         $("doneMsg").textContent = "Thanks, " + v("fName").split(" ")[0] + "! We'll call you at " + v("fPhone") +
           " to confirm your appointment for " + dayText + " (" + v("fTime").split(" (")[0].toLowerCase() + ", " + v("fTime").replace(/^.*\(|\)$/g, "") + ").";
         $("bookFormWrap").hidden = true;
